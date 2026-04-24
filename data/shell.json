@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "description": "cathedral design with",
+  "zones": [
+    {
+      "label": "base",
+      "note": "partially blocked by base structure, creates dramatic low shadowing",
+      "led_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "label": "mid body",
+      "note": "most even glow across the lantern body, primary expressive zone",
+      "led_indices": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "label": "top vent",
+      "note": "light escapes directly upward through circular opening at apex",
+      "led_indices": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "label": "top",
+      "note": "",
+      "led_indices": [
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "label": "zoon",
+      "note": "",
+      "led_indices": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "label": "top there is opening",
+      "note": "",
+      "led_indices": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "history": [
+    {
+      "archived_at": "2026-04-24T18:33:58.618Z",
+      "description": "xzl;fds;lk;z",
+      "zones": [
+        {
+          "label": "base",
+          "note": "partially blocked by base structure, creates dramatic low shadowing",
+          "led_indices": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "label": "mid body",
+          "note": "most even glow across the lantern body, primary expressive zone",
+          "led_indices": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "label": "top vent",
+          "note": "light escapes directly upward through circular opening at apex",
+          "led_indices": [
+            10,
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "top",
+          "note": "",
+          "led_indices": [
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "zoon",
+          "note": "",
+          "led_indices": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "archived_at": "2026-04-24T14:44:46.560Z",
+      "description": "asdkladk;ad",
+      "zones": [
+        {
+          "label": "base",
+          "note": "partially blocked by base structure, creates dramatic low shadowing",
+          "led_indices": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "label": "mid body",
+          "note": "most even glow across the lantern body, primary expressive zone",
+          "led_indices": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "label": "top vent",
+          "note": "light escapes directly upward through circular opening at apex",
+          "led_indices": [
+            10,
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "top",
+          "note": "",
+          "led_indices": [
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "zoon",
+          "note": "",
+          "led_indices": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "archived_at": "2026-04-24T14:44:40.292Z",
+      "description": "Translucent white paper lantern, approximately 30cm tall and 20cm diameter. High diffusion — paper scatters all light softly. Single LED strip running vertically along the interior spine from base to apex.",
+      "zones": [
+        {
+          "label": "base",
+          "note": "partially blocked by base structure, creates dramatic low shadowing",
+          "led_indices": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "label": "mid body",
+          "note": "most even glow across the lantern body, primary expressive zone",
+          "led_indices": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "label": "top vent",
+          "note": "light escapes directly upward through circular opening at apex",
+          "led_indices": [
+            10,
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "top",
+          "note": "",
+          "led_indices": [
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "label": "zoon",
+          "note": "",
+          "led_indices": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ]
+    }
+  ],
+  "saved_at": "2026-04-24T18:33:58.618Z"
+}

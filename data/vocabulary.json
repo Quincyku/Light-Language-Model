@@ -1,0 +1,107 @@
+{
+  "version": 2,
+  "updated_at": "2026-04-24T19:08:41.004Z",
+  "total_conversations": 12,
+  "entries": [
+    {
+      "label": "the ember of passion",
+      "light_parameters": {
+        "color": {
+          "r": 255,
+          "g": 69,
+          "b": 0
+        },
+        "tempo": "medium",
+        "intensity": 0.9,
+        "rhythm": "cascade"
+      },
+      "times_used": 4,
+      "confidence": 0.51,
+      "comprehension": "unclear — try different approach",
+      "examples": [
+        "Feeling the spark that drives everything forward.",
+        "Acknowledging a challenging and intense day."
+      ]
+    },
+    {
+      "label": "glimpse of clear skies",
+      "times_used": 3,
+      "comprehension": "unclear — try different approach",
+      "confidence": 0.48,
+      "examples": [
+        "I imagine the sky shifting from one shade of blue to gentle gold.",
+        "Finding a sense of peace after a busy day.",
+        "Seeking calm amidst turbulence."
+      ],
+      "light_parameters": {
+        "color": {
+          "r": 180,
+          "g": 200,
+          "b": 255
+        },
+        "tempo": "medium",
+        "intensity": 0.6,
+        "rhythm": "pulse"
+      }
+    },
+    {
+      "label": "a sunrise of possibilities",
+      "times_used": 1,
+      "comprehension": "untested",
+      "confidence": 0.4,
+      "examples": [
+        "Thinking about what success and inspiration mean to you."
+      ],
+      "light_parameters": {
+        "color": {
+          "r": 255,
+          "g": 165,
+          "b": 0
+        },
+        "tempo": "slow",
+        "intensity": 0.7,
+        "rhythm": "cascade"
+      }
+    },
+    {
+      "label": "a gentle greeting",
+      "light_parameters": {
+        "color": {
+          "r": 245,
+          "g": 230,
+          "b": 66
+        },
+        "tempo": "medium",
+        "intensity": 0.7,
+        "rhythm": "pulse"
+      },
+      "times_used": 4,
+      "confidence": 0.52,
+      "comprehension": "resonated",
+      "examples": [
+        "A warm hello, reaching out with light.",
+        "Hello there! It's nice to share this moment with you.",
+        "A gentle welcoming gesture."
+      ]
+    },
+    {
+      "label": "potent crimson",
+      "light_parameters": {
+        "color": {
+          "r": 255,
+          "g": 0,
+          "b": 0
+        },
+        "tempo": "medium",
+        "intensity": 1,
+        "rhythm": "pulse"
+      },
+      "times_used": 1,
+      "confidence": 0.4,
+      "comprehension": "untested",
+      "examples": [
+        "A vibrant show of strength and vitality."
+      ]
+    }
+  ]
+}

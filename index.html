@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Light Language Model</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div id="sidebar-header">
+        <span id="brand">Light Language Model</span>
+      </div>
+
+      <nav id="sidebar-nav">
+        <button class="nav-btn active" data-section="chat">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M2 2h12a1 1 0 011 1v8a1 1 0 01-1 1H5l-3 3V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+          Chat
+        </button>
+        <button class="nav-btn" data-section="visualizer">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="3" cy="4" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="13" cy="4" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="3" cy="12" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="13" cy="12" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="5" y1="5" x2="6.5" y2="6.5" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="11" y1="5" x2="9.5" y2="6.5" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="5" y1="11" x2="6.5" y2="9.5" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="11" y1="11" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+          Visualizer
+        </button>
+        <button class="nav-btn" data-section="diary">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="1" width="10" height="14" rx="1" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            <rect x="10" y="1" width="2" height="14" rx="0" fill="currentColor" opacity="0.15"/>
+          </svg>
+          Diary
+        </button>
+        <button class="nav-btn" data-section="training">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M8 1v2M8 13v2M1 8h2M13 8h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M3.05 12.95l1.42-1.42M11.53 4.47l1.42-1.42" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          Training
+        </button>
+        <button class="nav-btn" data-section="shell">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <ellipse cx="8" cy="8" rx="5" ry="7" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M3 8h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M4 5h8M4 11h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.5 2"/>
+          </svg>
+          Shell Design
+        </button>
+      </nav>
+
+      <div id="sidebar-footer">
+        <button id="serial-btn" class="serial-control">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <circle cx="7" cy="7" r="3" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="7" cy="7" r="1" fill="currentColor"/>
+          </svg>
+          <span id="serial-label">Connect Arduino</span>
+          <div id="serial-ready-led" class="serial-ready-led"></div>
+        </button>
+        <div id="serial-status" class="serial-status disconnected">Disconnected</div>
+        <button id="camera-btn" class="serial-control">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <rect x="1" y="3" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M5 2l1-1h2l1 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span id="camera-label">Enable Lantern Perception</span>
+        </button>
+        <div id="camera-status" class="serial-status disconnected">Off</div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <section id="section-chat" class="section active">
+        <div id="chat-history"></div>
+        <div id="chat-input-area">
+          <div id="mic-hint">Tap to speak</div>
+          <button id="mic-btn" aria-label="Hold to speak">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <rect x="7" y="1" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M3 11a8 8 0 0016 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="11" y1="19" x2="11" y2="21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <div id="mic-status"></div>
+        </div>
+      </section>
+
+      <section id="section-visualizer" class="section">
+        <div id="visualizer-container">
+          <canvas id="visualizer-canvas"></canvas>
+          <div id="node-panel" class="node-panel hidden">
+            <button id="node-panel-close">&times;</button>
+            <div id="node-panel-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="section-diary" class="section">
+        <div id="diary-container">
+          <div id="diary-entries"></div>
+        </div>
+      </section>
+
+      <section id="section-training" class="section">
+        <div id="training-layout">
+          <div id="training-main">
+            <div id="training-header">
+              <div id="training-title">Training Mode</div>
+              <div id="training-subtitle">Teach the lamp what meanings look like. Describe what you want it to express, then refine until it feels right.</div>
+            </div>
+            <div id="training-history"></div>
+            <div id="training-input-area">
+              <div id="training-live-preview"></div>
+              <div id="training-mic-hint">Tap to speak</div>
+              <button id="training-mic-btn" aria-label="Tap to speak">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+                  <rect x="7" y="1" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M3 11a8 8 0 0016 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <line x1="11" y1="19" x2="11" y2="21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <div id="training-mic-status"></div>
+            </div>
+          </div>
+          <div id="training-vocab-panel">
+            <div id="training-vocab-header">Current draft</div>
+            <div id="training-vocab-body">
+              <div id="training-vocab-empty">No pattern in progress yet.<br/>Ask the lamp to generate something.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="section-shell" class="section">
+        <div id="shell-layout">
+
+          <div id="shell-left">
+            <div id="shell-left-header">
+              <div class="shell-panel-title">LED Zone Mapper</div>
+              <div class="shell-panel-sub">Click and drag to select LEDs, then assign a zone label.</div>
+            </div>
+            <div id="led-column-wrap">
+              <div id="led-column"></div>
+            </div>
+            <div id="zone-form" class="hidden">
+              <div class="zone-form-title">Assign zone to selected LEDs</div>
+              <input id="zone-label-input" type="text" placeholder="Zone label (e.g. top vent)" maxlength="40" />
+              <input id="zone-note-input" type="text" placeholder="How does light behave here?" maxlength="120" />
+              <div class="zone-form-actions">
+                <button id="zone-save-btn">Save zone</button>
+                <button id="zone-cancel-btn">Cancel</button>
+              </div>
+            </div>
+            <div id="zone-list"></div>
+          </div>
+
+          <div id="shell-right">
+            <div id="shell-right-header">
+              <div class="shell-panel-title">Shell Description</div>
+            </div>
+            <textarea id="shell-description" placeholder="Describe your shell in plain language — its overall shape, material, how it diffuses light, any notable features..."></textarea>
+            <button id="shell-save-btn">Save shell</button>
+            <div id="shell-history-section">
+              <div class="shell-history-label">Previous versions</div>
+              <div id="shell-history-list"></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="scripts/shell.js"></script>
+  <script src="scripts/training.js"></script>
+  <script src="scripts/leds.js"></script>
+  <script src="scripts/speech.js"></script>
+  <script src="scripts/serial.js"></script>
+  <script src="scripts/api.js"></script>
+  <script src="scripts/chat.js"></script>
+  <script src="scripts/visualizer.js"></script>
+  <script src="scripts/diary.js"></script>
+  <script src="scripts/camera.js"></script>
+  <script src="scripts/app.js"></script>
+</body>
+</html>
