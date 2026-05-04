@@ -14,21 +14,34 @@ const Chat = (() => {
   }
 
   // DOM references
-  let micBtn, micStatus, chatHistory;
+  let micBtn, micStatus, chatHistory, textForm, textInput, textSendBtn;
 
   function init() {
     micBtn = document.getElementById('mic-btn');
     micStatus = document.getElementById('mic-status');
     chatHistory = document.getElementById('chat-history');
+    textForm = document.getElementById('text-input-form');
+    textInput = document.getElementById('text-input');
+    textSendBtn = document.getElementById('text-send-btn');
 
     if (!Speech.isSupported()) {
-      micStatus.textContent = 'Voice not supported in this browser';
+      micStatus.textContent = 'Voice not supported — type instead';
       micBtn.disabled = true;
-      return;
+    } else {
+      micBtn.addEventListener('click', toggleRecording);
+      micBtn.addEventListener('touchend', (e) => { e.preventDefault(); toggleRecording(); });
     }
 
-    micBtn.addEventListener('click', toggleRecording);
-    micBtn.addEventListener('touchend', (e) => { e.preventDefault(); toggleRecording(); });
+    textForm.addEventListener('submit', handleTextSubmit);
+  }
+
+  async function handleTextSubmit(e) {
+    e.preventDefault();
+    if (isProcessing || isRecording) return;
+    const value = textInput.value.trim();
+    if (!value) return;
+    textInput.value = '';
+    await handleTranscript(value);
   }
 
   let isRecording = false;
@@ -88,7 +101,7 @@ const Chat = (() => {
     }
   }
 
-  async function handleTranscript(transcript) {
+  async function handleTranscript(transcript, opts = {}) {
     if (!transcript) {
       micStatus.textContent = '';
       return;
@@ -96,25 +109,35 @@ const Chat = (() => {
 
     isProcessing = true;
     micBtn.classList.add('processing');
-    micStatus.textContent = 'Thinking…';
+    if (textInput) textInput.disabled = true;
+    if (textSendBtn) textSendBtn.disabled = true;
+    micStatus.textContent = opts.regenHint ? 'Trying again…' : 'Thinking…';
 
     if (!sessionName) sessionName = deriveSessionName(transcript);
 
-    appendHumanBubble(transcript);
+    if (!opts.regenHint) appendHumanBubble(transcript);
     const typingBubble = appendTypingIndicator();
 
+    const queryMessage = opts.regenHint
+      ? `${transcript}\n\n[The previous attempt did not resonate. Try a fundamentally different expression — different colors, rhythm, intensity, or vocabulary entry. Do not repeat the same approach.]`
+      : transcript;
+
     try {
-      const result = await API.query({ humanMessage: transcript, recentExchanges });
+      const result = await API.query({ humanMessage: queryMessage, recentExchanges });
 
       typingBubble.remove();
-      appendLampBubble(result.lightPattern, result.revealText);
+      appendLampBubble(result.lightPattern, result.revealText, {
+        transcript,
+        vocabularyUpdates: result.vocabularyUpdates,
+        diaryEntry: result.diaryEntry
+      });
 
-      recentExchanges.push({ human: transcript, revealText: result.revealText });
-      if (recentExchanges.length > MAX_RECENT_EXCHANGES) recentExchanges.shift();
-
-      // Persist vocabulary + diary asynchronously
-      API.saveVocabularyUpdate(result.vocabularyUpdates);
-      API.saveDiaryEntry(result.diaryEntry, sessionId, sessionName);
+      // Only record turns where the LLM actually produced a reveal text —
+      // otherwise we'd poison the next request (OpenAI rejects null content).
+      if (typeof result.revealText === 'string' && result.revealText.trim()) {
+        recentExchanges.push({ human: transcript, revealText: result.revealText });
+        if (recentExchanges.length > MAX_RECENT_EXCHANGES) recentExchanges.shift();
+      }
 
       micStatus.textContent = '';
     } catch (err) {
@@ -125,6 +148,11 @@ const Chat = (() => {
 
     isProcessing = false;
     micBtn.classList.remove('processing');
+    if (textInput) {
+      textInput.disabled = false;
+      textInput.focus();
+    }
+    if (textSendBtn) textSendBtn.disabled = false;
   }
 
   function appendHumanBubble(text) {
@@ -154,7 +182,9 @@ const Chat = (() => {
     return row;
   }
 
-  function appendLampBubble(lightPattern, revealText) {
+  const AUTO_SAVE_MS = 12000;
+
+  function appendLampBubble(lightPattern, revealText, feedbackCtx) {
     const frames = lightPattern?.frames || [];
 
     const row = document.createElement('div');
@@ -192,6 +222,29 @@ const Chat = (() => {
 
     actions.appendChild(replayBtn);
     actions.appendChild(revealBtn);
+
+    let goodBtn = null;
+    let badBtn = null;
+    let feedbackStatus = null;
+    if (feedbackCtx) {
+      goodBtn = document.createElement('button');
+      goodBtn.className = 'bubble-btn feedback-btn good';
+      goodBtn.title = 'I felt that — keep this in your vocabulary';
+      goodBtn.innerHTML = '👍';
+
+      badBtn = document.createElement('button');
+      badBtn.className = 'bubble-btn feedback-btn bad';
+      badBtn.title = "That didn't land — try a different expression";
+      badBtn.innerHTML = '👎';
+
+      feedbackStatus = document.createElement('span');
+      feedbackStatus.className = 'feedback-status';
+
+      actions.appendChild(goodBtn);
+      actions.appendChild(badBtn);
+      actions.appendChild(feedbackStatus);
+    }
+
     wrap.appendChild(actions);
 
     bubble.appendChild(wrap);
@@ -237,6 +290,48 @@ const Chat = (() => {
         playAnim();
       }
     });
+
+    if (feedbackCtx) {
+      let resolved = false;
+      const autoSaveTimer = setTimeout(() => {
+        if (resolved) return;
+        commit();
+        feedbackStatus.textContent = 'saved';
+        bubble.classList.add('committed');
+      }, AUTO_SAVE_MS);
+
+      function commit() {
+        resolved = true;
+        clearTimeout(autoSaveTimer);
+        API.saveVocabularyUpdate(feedbackCtx.vocabularyUpdates);
+        API.saveDiaryEntry(feedbackCtx.diaryEntry, sessionId, sessionName);
+      }
+
+      goodBtn.addEventListener('click', () => {
+        if (resolved) return;
+        commit();
+        bubble.classList.add('committed', 'liked');
+        feedbackStatus.textContent = 'saved to vocabulary';
+        goodBtn.disabled = true;
+        badBtn.disabled = true;
+      });
+
+      badBtn.addEventListener('click', async () => {
+        if (resolved || isProcessing) return;
+        resolved = true;
+        clearTimeout(autoSaveTimer);
+        // Strip the disliked turn from recentExchanges so the regen has clean context
+        const last = recentExchanges[recentExchanges.length - 1];
+        if (last && last.human === feedbackCtx.transcript) recentExchanges.pop();
+        // Visually retire the bubble
+        if (animHandle) animHandle.cancel();
+        bubble.classList.add('rejected');
+        goodBtn.disabled = true;
+        badBtn.disabled = true;
+        feedbackStatus.textContent = 'trying again…';
+        await handleTranscript(feedbackCtx.transcript, { regenHint: true });
+      });
+    }
 
     scrollToBottom();
   }

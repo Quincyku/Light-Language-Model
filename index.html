@@ -20,6 +20,16 @@
           </svg>
           Chat
         </button>
+        <button class="nav-btn" data-section="paint">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2" width="12" height="12" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <rect x="4" y="4" width="3" height="3" fill="currentColor" opacity="0.85"/>
+            <rect x="9" y="4" width="3" height="3" fill="currentColor" opacity="0.4"/>
+            <rect x="4" y="9" width="3" height="3" fill="currentColor" opacity="0.4"/>
+            <rect x="9" y="9" width="3" height="3" fill="currentColor" opacity="0.85"/>
+          </svg>
+          LED Paint
+        </button>
         <button class="nav-btn" data-section="visualizer">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.2"/>
@@ -86,7 +96,7 @@
       <section id="section-chat" class="section active">
         <div id="chat-history"></div>
         <div id="chat-input-area">
-          <div id="mic-hint">Tap to speak</div>
+          <div id="mic-hint">Tap to speak, or type below</div>
           <button id="mic-btn" aria-label="Hold to speak">
             <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
               <rect x="7" y="1" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.5"/>
@@ -95,6 +105,111 @@
             </svg>
           </button>
           <div id="mic-status"></div>
+          <form id="text-input-form" autocomplete="off">
+            <input id="text-input" type="text" placeholder="Type a message…" maxlength="500" />
+            <button id="text-send-btn" type="submit" aria-label="Send">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section id="section-paint" class="section">
+        <div id="paint-wrap">
+          <div id="paint-header">
+            <div>
+              <div class="paint-title">LED Paint</div>
+              <div class="paint-sub">Click an LED to select it; the picker loads its current color. Shift-click for ranges, drag to multi-select. Twisting color or brightness updates the selection live.</div>
+            </div>
+            <div id="paint-conn-hint" class="paint-hint">Connect the lantern from the sidebar to push paint to the strip. Saving and loading work offline.</div>
+          </div>
+
+          <div class="paint-controls">
+            <label>Color</label>
+            <div class="paint-row">
+              <input type="color" id="paint-color" value="#ffaa55">
+              <span class="paint-swatch" id="paint-swatch"></span>
+              <span class="paint-muted" id="paint-rgb">rgb(255, 170, 85)</span>
+            </div>
+            <span></span>
+
+            <label>Brightness</label>
+            <input type="range" id="paint-brightness" min="0" max="100" value="100">
+            <span id="paint-brightness-label" class="paint-muted">100%</span>
+
+            <label>LEDs</label>
+            <div class="paint-row">
+              <input type="number" id="paint-led-count" min="1" max="300" value="60">
+              <button class="paint-btn" id="paint-rebuild">Rebuild grid</button>
+              <span class="paint-muted">strip default: 60</span>
+            </div>
+            <span></span>
+          </div>
+
+          <div class="paint-section-label">Actions</div>
+          <div class="paint-row paint-actions">
+            <button class="paint-btn primary" id="paint-light-selected">Light selected</button>
+            <button class="paint-btn" id="paint-off-selected">Turn off selected</button>
+            <button class="paint-btn" id="paint-deselect">Deselect</button>
+            <span style="flex:1"></span>
+            <button class="paint-btn" id="paint-fill-all">Fill all</button>
+            <button class="paint-btn danger" id="paint-clear-all">All off</button>
+          </div>
+
+          <div class="paint-section-label">Strip</div>
+          <div class="paint-grid" id="paint-grid"></div>
+          <div class="paint-summary">
+            <span id="paint-lit-count">0 lit</span>
+            <span id="paint-sel-count">0 selected</span>
+            <span id="paint-last-click">—</span>
+            <button class="paint-btn" id="paint-export-state" style="margin-left:auto">Copy state JSON</button>
+          </div>
+
+          <div class="paint-section-label">Calibration</div>
+          <div class="paint-muted" style="margin-bottom:8px;">Pushed live to firmware. Use these if green renders as cyan, or whites are tinted.</div>
+          <div class="paint-controls">
+            <label>Channel order</label>
+            <select id="paint-order" class="paint-select">
+              <option value="0">RGB</option>
+              <option value="1">RBG</option>
+              <option value="2">GRB</option>
+              <option value="3" selected>GBR</option>
+              <option value="4">BRG</option>
+              <option value="5">BGR</option>
+            </select>
+            <span class="paint-muted">Pick the order where R/G/B test buttons match.</span>
+
+            <label>Red gain</label>
+            <input type="range" id="paint-gain-r" min="0" max="200" value="100">
+            <span id="paint-gain-r-label" class="paint-muted">100%</span>
+
+            <label>Green gain</label>
+            <input type="range" id="paint-gain-g" min="0" max="200" value="100">
+            <span id="paint-gain-g-label" class="paint-muted">100%</span>
+
+            <label>Blue gain</label>
+            <input type="range" id="paint-gain-b" min="0" max="200" value="80">
+            <span id="paint-gain-b-label" class="paint-muted">80%</span>
+          </div>
+          <div class="paint-row paint-actions">
+            <button class="paint-btn paint-test-r" id="paint-test-red">Test red</button>
+            <button class="paint-btn paint-test-g" id="paint-test-green">Test green</button>
+            <button class="paint-btn paint-test-b" id="paint-test-blue">Test blue</button>
+            <button class="paint-btn" id="paint-test-white">Test white</button>
+            <button class="paint-btn" id="paint-reset-cal">Reset calibration</button>
+          </div>
+
+          <div class="paint-section-label">Saved arrangements</div>
+          <div class="paint-row">
+            <input type="text" id="paint-save-name" class="paint-text" placeholder="Name (e.g. sunrise)" style="flex:1; min-width:180px;">
+            <button class="paint-btn primary" id="paint-save">Save current</button>
+            <button class="paint-btn" id="paint-download">Download .json</button>
+            <button class="paint-btn" id="paint-load-file">Load file…</button>
+            <input type="file" id="paint-file-input" accept="application/json,.json" style="display:none">
+          </div>
+          <div id="paint-saved-list" class="paint-saved-list"></div>
         </div>
       </section>
 
@@ -115,7 +230,11 @@
       </section>
 
       <section id="section-training" class="section">
-        <div id="training-layout">
+        <div id="training-tabs">
+          <button class="training-tab active" data-tab="conversational">Conversational</button>
+          <button class="training-tab" data-tab="painter">Pattern Painter</button>
+        </div>
+        <div id="training-layout" class="training-tab-panel active" data-panel="conversational">
           <div id="training-main">
             <div id="training-header">
               <div id="training-title">Training Mode</div>
@@ -124,7 +243,7 @@
             <div id="training-history"></div>
             <div id="training-input-area">
               <div id="training-live-preview"></div>
-              <div id="training-mic-hint">Tap to speak</div>
+              <div id="training-mic-hint">Tap to speak, or type below</div>
               <button id="training-mic-btn" aria-label="Tap to speak">
                 <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
                   <rect x="7" y="1" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.5"/>
@@ -133,12 +252,99 @@
                 </svg>
               </button>
               <div id="training-mic-status"></div>
+              <form id="training-text-form" autocomplete="off">
+                <input id="training-text-input" type="text" placeholder="Type a message…" maxlength="500" />
+                <button id="training-text-send-btn" type="submit" aria-label="Send">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </form>
             </div>
           </div>
           <div id="training-vocab-panel">
             <div id="training-vocab-header">Current draft</div>
             <div id="training-vocab-body">
               <div id="training-vocab-empty">No pattern in progress yet.<br/>Ask the lamp to generate something.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="painter-layout" class="training-tab-panel" data-panel="painter">
+          <div id="painter-main">
+            <div id="painter-header">
+              <div id="painter-title">Pattern Painter</div>
+              <div id="painter-subtitle">Click any LED on the simulated shell to paint it with the active color. Give the pattern a name and a meaning, then save it as a vocabulary entry the lamp can reuse.</div>
+            </div>
+
+            <div id="painter-stage">
+              <div id="painter-shell"></div>
+            </div>
+
+            <div id="painter-toolbar">
+              <div class="painter-toolbar-section">
+                <div class="painter-section-label">Active color</div>
+                <div id="painter-palette"></div>
+                <div id="painter-custom-row">
+                  <input type="color" id="painter-color-input" value="#ff7a3a" />
+                  <span id="painter-active-swatch"></span>
+                  <span id="painter-active-label">click an LED to paint</span>
+                </div>
+              </div>
+              <div class="painter-toolbar-section">
+                <div class="painter-section-label">Brush mode</div>
+                <div id="painter-brush-modes">
+                  <button class="painter-mode-btn active" data-mode="paint">Paint</button>
+                  <button class="painter-mode-btn" data-mode="erase">Erase</button>
+                </div>
+                <div class="painter-actions">
+                  <button id="painter-clear-btn" class="painter-action-btn">Clear all</button>
+                  <button id="painter-fill-btn" class="painter-action-btn">Fill all</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="painter-side">
+            <div id="painter-side-header">Save as vocabulary</div>
+            <div id="painter-side-body">
+              <label class="painter-field">
+                <span class="painter-field-label">Label</span>
+                <input id="painter-label-input" type="text" placeholder="e.g. the warmth before saying something hard" maxlength="80" />
+              </label>
+              <label class="painter-field">
+                <span class="painter-field-label">Meaning / example</span>
+                <textarea id="painter-meaning-input" placeholder="What does this configuration mean? A short phrase capturing the human meaning, not the light." maxlength="180" rows="3"></textarea>
+              </label>
+              <label class="painter-field">
+                <span class="painter-field-label">Tempo</span>
+                <select id="painter-tempo-select">
+                  <option value="slow">slow</option>
+                  <option value="medium" selected>medium</option>
+                  <option value="fast">fast</option>
+                </select>
+              </label>
+              <label class="painter-field">
+                <span class="painter-field-label">Rhythm</span>
+                <select id="painter-rhythm-select">
+                  <option value="steady" selected>steady</option>
+                  <option value="pulse">pulse</option>
+                  <option value="breathe">breathe</option>
+                  <option value="cascade">cascade</option>
+                  <option value="flicker">flicker</option>
+                </select>
+              </label>
+
+              <div id="painter-summary" class="painter-summary">
+                <div class="painter-summary-row"><span>LEDs lit</span><span id="painter-summary-count">0</span></div>
+                <div class="painter-summary-row"><span>Modules touched</span><span id="painter-summary-modules">none</span></div>
+              </div>
+
+              <div class="painter-side-actions">
+                <button id="painter-preview-btn" class="painter-action-btn">Preview on lantern</button>
+                <button id="painter-save-btn">Save to vocabulary</button>
+              </div>
+              <div id="painter-status"></div>
             </div>
           </div>
         </div>
@@ -185,12 +391,14 @@
 
   <script src="scripts/shell.js"></script>
   <script src="scripts/training.js"></script>
+  <script src="scripts/painter.js"></script>
   <script src="scripts/leds.js"></script>
   <script src="scripts/speech.js"></script>
   <script src="scripts/serial.js"></script>
   <script src="scripts/api.js"></script>
   <script src="scripts/chat.js"></script>
   <script src="scripts/visualizer.js"></script>
+  <script src="scripts/paint.js"></script>
   <script src="scripts/diary.js"></script>
   <script src="scripts/camera.js"></script>
   <script src="scripts/app.js"></script>

@@ -6,26 +6,39 @@ const Training = (() => {
   let isRecording = false;
   let currentDraft = null;
 
-  let micBtn, micStatus, livePreview, history;
+  let micBtn, micStatus, livePreview, history, textForm, textInput, textSendBtn;
 
   function init() {
     micBtn     = document.getElementById('training-mic-btn');
     micStatus  = document.getElementById('training-mic-status');
     livePreview = document.getElementById('training-live-preview');
     history    = document.getElementById('training-history');
+    textForm    = document.getElementById('training-text-form');
+    textInput   = document.getElementById('training-text-input');
+    textSendBtn = document.getElementById('training-text-send-btn');
 
     if (!Speech.isSupported()) {
-      micStatus.textContent = 'Voice not supported';
+      micStatus.textContent = 'Voice not supported — type instead';
       micBtn.disabled = true;
-      return;
+    } else {
+      micBtn.addEventListener('click', toggleRecording);
+      micBtn.addEventListener('touchend', (e) => { e.preventDefault(); toggleRecording(); });
     }
 
-    micBtn.addEventListener('click', toggleRecording);
-    micBtn.addEventListener('touchend', (e) => { e.preventDefault(); toggleRecording(); });
+    if (textForm) textForm.addEventListener('submit', handleTextSubmit);
 
     document.getElementById('training-vocab-body').addEventListener('click', (e) => {
       if (e.target.id === 'training-commit-btn') commitDraft();
     });
+  }
+
+  async function handleTextSubmit(e) {
+    e.preventDefault();
+    if (isProcessing || isRecording) return;
+    const value = textInput.value.trim();
+    if (!value) return;
+    textInput.value = '';
+    await handleMessage(value);
   }
 
   async function toggleRecording() {
@@ -70,6 +83,8 @@ const Training = (() => {
 
     isProcessing = true;
     micBtn.classList.add('processing');
+    if (textInput) textInput.disabled = true;
+    if (textSendBtn) textSendBtn.disabled = true;
     micStatus.textContent = 'Generating…';
 
     appendUserBubble(text);
@@ -79,10 +94,9 @@ const Training = (() => {
       const result = await API.queryTraining({ message: text, recentExchanges });
 
       typing.remove();
-      appendTrainingBubble(result.lightPattern, result.trainingNote, result.vocabDraft);
+      const bubble = appendTrainingBubble(result.lightPattern, result.trainingNote, result.vocabDraft);
 
-      currentDraft = result.vocabDraft;
-      updateVocabPanel(result.vocabDraft);
+      selectVersion(bubble, result.vocabDraft);
 
       recentExchanges.push({ human: text, trainingNote: result.trainingNote });
       if (recentExchanges.length > MAX_RECENT) recentExchanges.shift();
@@ -96,6 +110,11 @@ const Training = (() => {
 
     isProcessing = false;
     micBtn.classList.remove('processing');
+    if (textInput) {
+      textInput.disabled = false;
+      textInput.focus();
+    }
+    if (textSendBtn) textSendBtn.disabled = false;
   }
 
   function appendUserBubble(text) {
@@ -140,12 +159,15 @@ const Training = (() => {
       <span>${vocabDraft?.label || 'unnamed'}</span>
     `;
 
-    // Replay button
+    // Replay + Use this version
     const actions = el('div', 'bubble-actions');
     const replayBtn = el('button', 'bubble-btn');
     replayBtn.textContent = 'Replay';
+    const useBtn = el('button', 'bubble-btn use-version-btn');
+    useBtn.textContent = 'Use this version';
 
     actions.appendChild(replayBtn);
+    actions.appendChild(useBtn);
 
     bubble.appendChild(strip);
     bubble.appendChild(note);
@@ -163,7 +185,22 @@ const Training = (() => {
       Serial.sendFrames(frames);
     });
 
+    useBtn.addEventListener('click', () => {
+      selectVersion(bubble, vocabDraft);
+      if (animHandle) animHandle.cancel();
+      animHandle = Leds.playAnimation(frames, strip);
+      Serial.sendFrames(frames);
+    });
+
     scrollBottom();
+    return bubble;
+  }
+
+  function selectVersion(bubbleEl, draft) {
+    history.querySelectorAll('.training-bubble.selected').forEach(b => b.classList.remove('selected'));
+    if (bubbleEl) bubbleEl.classList.add('selected');
+    currentDraft = draft;
+    updateVocabPanel(draft);
   }
 
   function appendError(message) {

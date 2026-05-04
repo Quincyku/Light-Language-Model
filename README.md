@@ -21,8 +21,8 @@ There are two paths for this learning:
 
 | Component | Role |
 |---|---|
-| Arduino Pro Micro | Drives the 15-LED strip |
-| 15-LED WS2812B strip | The lamp's only output |
+| ESP32 DevKit V1 (or Arduino Pro Micro) | Drives the LED strip |
+| 60-LED WS2812B strip | The lamp's only output (powered from external 5V) |
 | Paper lantern shell | Diffuses and shapes the light |
 | Laptop | Runs all computation |
 | Camera (optional) | Lantern-to-lantern perception |
@@ -67,7 +67,7 @@ Human speaks
     → api.js loads vocabulary.json + shell.json
     → OpenAI GPT-4o called with system prompt + vocabulary + shell + recent exchanges
     → LLM returns JSON: { light_pattern, reveal_text, vocabulary_updates, diary_entry }
-    → leds.js plays light_pattern on the 15-LED simulation in the chat bubble
+    → leds.js plays light_pattern on the 60-LED simulation in the chat bubble
     → serial.js sends the same frames to the physical Arduino simultaneously
     → vocabulary_updates POSTed to server → written to vocabulary.json
     → diary_entry POSTed to server → appended to current session in diary.json

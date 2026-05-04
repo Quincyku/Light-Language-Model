@@ -3,6 +3,7 @@ const App = (() => {
   let currentSection = 'chat';
 
   function showSection(name) {
+    const previousSection = currentSection;
     document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
 
@@ -14,9 +15,15 @@ const App = (() => {
 
     currentSection = name;
 
+    if (previousSection === 'paint' && name !== 'paint' && typeof LedPaint !== 'undefined') {
+      LedPaint.deactivate();
+    }
+
     if (name === 'visualizer') Visualizer.render();
     if (name === 'diary') Diary.load();
     if (name === 'shell') ShellDesign.load();
+    if (name === 'training' && typeof Painter !== 'undefined') Painter.load();
+    if (name === 'paint' && typeof LedPaint !== 'undefined') LedPaint.activate();
   }
 
   let cameraActive = false;
@@ -58,6 +65,8 @@ const App = (() => {
     Serial.init();
     Training.init();
     ShellDesign.init();
+    if (typeof Painter !== 'undefined') Painter.init();
+    if (typeof LedPaint !== 'undefined') LedPaint.init();
     initCamera();
   }
 

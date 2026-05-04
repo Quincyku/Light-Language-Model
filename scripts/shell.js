@@ -1,6 +1,6 @@
 // Shell Design — LED zone mapper and shell description editor
 const ShellDesign = (() => {
-  const LED_COUNT = 15;
+  const LED_COUNT = 60;
   const ZONE_COLORS = [
     '#4a9eff', '#ff7a4a', '#4aff9e', '#ff4a9e',
     '#ffe04a', '#9e4aff', '#4afff0', '#ff4a4a'
@@ -37,7 +37,7 @@ const ShellDesign = (() => {
   function buildLedColumn() {
     const col = document.getElementById('led-column');
     col.innerHTML = '';
-    // Render 14 → 0 top to bottom
+    // Render top → bottom
     for (let i = LED_COUNT - 1; i >= 0; i--) {
       const wrap = document.createElement('div');
       wrap.className = 'led-col-item';

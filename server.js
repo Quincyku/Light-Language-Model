@@ -29,6 +29,33 @@ app.get('/data/:file', (req, res) => {
   });
 });
 
+// Delete a vocabulary entry by id or label.
+// Accepts { id?: string, label?: string } in the request body.
+app.delete('/data/vocabulary.json/entry', (req, res) => {
+  const { id, label } = req.body || {};
+  if (!id && !label) return res.status(400).json({ error: 'id or label required' });
+  const filePath = path.join(DATA_DIR, 'vocabulary.json');
+  let existing = { version: 2, total_conversations: 0, entries: [] };
+  try {
+    existing = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') return res.status(500).json({ error: 'Failed to read vocabulary' });
+  }
+  const before = Array.isArray(existing.entries) ? existing.entries : [];
+  const after = before.filter(e => !(id && e.id === id) && !(label && e.label === label));
+  const removed = before.length - after.length;
+  const body = {
+    version: existing.version || 2,
+    updated_at: new Date().toISOString(),
+    total_conversations: existing.total_conversations || 0,
+    entries: after
+  };
+  fs.writeFile(filePath, JSON.stringify(body, null, 2), 'utf8', (err) => {
+    if (err) return res.status(500).json({ error: 'Failed to write file' });
+    res.json({ ok: true, removed });
+  });
+});
+
 app.post('/data/:file', (req, res) => {
   const filename = req.params.file;
   if (!ALLOWED_FILES.includes(filename)) {

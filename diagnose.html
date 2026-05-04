@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lantern — LED Diagnostic</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #0a0a0a; color: #ddd;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 18px; font-weight: 500; letter-spacing: 0.04em; margin: 0 0 24px; }
+  h2 { font-size: 13px; font-weight: 500; opacity: 0.6; margin: 32px 0 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+  p, li { font-size: 14px; line-height: 1.6; }
+  button {
+    background: #1c1c1c; color: #ddd; border: 1px solid #333;
+    padding: 10px 16px; font: inherit; font-size: 13px;
+    cursor: pointer; border-radius: 4px;
+  }
+  button:hover:not(:disabled) { background: #2a2a2a; border-color: #555; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #2c4a7a; border-color: #3a5a8c; }
+  button.primary:hover:not(:disabled) { background: #355a90; }
+  button.danger { background: #4a2c2c; border-color: #6a3a3a; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .status { display: inline-block; padding: 4px 10px; border-radius: 3px; font-size: 12px; }
+  .status.ok { background: #1a3a1a; color: #8fc88f; }
+  .status.bad { background: #3a1a1a; color: #c88f8f; }
+
+  .hud {
+    margin-top: 24px;
+    padding: 32px;
+    background: #111;
+    border: 1px solid #222;
+    border-radius: 6px;
+    text-align: center;
+  }
+  .hud .index {
+    font-size: 96px; font-weight: 200;
+    line-height: 1; letter-spacing: -0.04em;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud .of { font-size: 14px; opacity: 0.4; margin-top: 8px; }
+  .hud .phase { font-size: 12px; opacity: 0.5; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .hud .hint { font-size: 13px; opacity: 0.6; margin-top: 16px; }
+
+  .badlist {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 12px;
+    min-height: 32px;
+    padding: 12px;
+    background: #1a1a1a;
+    border-radius: 4px;
+  }
+  .badchip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    background: #3a1a1a;
+    border: 1px solid #6a3a3a;
+    border-radius: 12px;
+    font-size: 12px;
+    color: #f4b4b4;
+  }
+  .badchip button {
+    background: transparent; border: 0; padding: 0;
+    color: #f4b4b4; opacity: 0.6; cursor: pointer;
+    font-size: 14px; line-height: 1;
+  }
+  .badchip button:hover { opacity: 1; }
+  .empty { opacity: 0.4; font-size: 12px; padding: 4px; }
+
+  kbd {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #2a2a2a;
+    border: 1px solid #444;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 12px;
+  }
+
+  .progress {
+    height: 4px; background: #1a1a1a; border-radius: 2px; overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress > div { height: 100%; background: #4a8a4a; transition: width 0.1s linear; }
+
+  input[type="number"] {
+    background: #1a1a1a; border: 1px solid #333; color: #ddd;
+    padding: 6px 10px; font: inherit; font-size: 13px;
+    border-radius: 3px; width: 80px;
+  }
+
+  .muted { opacity: 0.5; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lantern · LED Diagnostic</h1>
+
+  <p>This walks the strip pixel-by-pixel. Watch the lantern. When you see something wrong — a pixel that stays dark, lights the wrong color, or was <em>already</em> lit before its turn — hit <kbd>B</kbd>. Bad indices get saved to your browser and skipped (forced off) by the main app forever after.</p>
+
+  <h2>Connection</h2>
+  <div class="row">
+    <button id="connect" class="primary">Connect lantern</button>
+    <span id="status" class="status bad">Not connected</span>
+  </div>
+
+  <h2>Eyeball test</h2>
+  <p class="muted">Floods the strip with red, green, blue, white. A working strip is uniformly that color. Note any oddballs visually — you'll mark them in the chase below.</p>
+  <div class="row">
+    <button id="eyeball" disabled>Run R / G / B / W cycle</button>
+    <button id="lightsout" disabled>Lights-out (anything still lit is dead)</button>
+  </div>
+
+  <h2>Per-pixel chase</h2>
+  <p class="muted">
+    Speed:
+    <input type="number" id="speed" min="100" max="2000" step="50" value="500">
+    ms per pixel.
+    Press <kbd>Space</kbd> = pause/resume,
+    <kbd>B</kbd> = mark current as bad,
+    <kbd>G</kbd> = good (re-mark / undo),
+    <kbd>←</kbd> = back 5,
+    <kbd>→</kbd> = next.
+  </p>
+  <div class="row">
+    <button id="chase" disabled>Start chase</button>
+    <button id="stopchase" disabled>Stop</button>
+  </div>
+
+  <div class="hud">
+    <div class="phase" id="phase">Idle</div>
+    <div class="index" id="indexLabel">—</div>
+    <div class="of" id="ofLabel">of 60</div>
+    <div class="progress"><div id="progressBar" style="width: 0%"></div></div>
+    <div class="hint" id="hint">Connect, then start the chase.</div>
+  </div>
+
+  <h2>Bad LEDs <span class="muted" id="badcount"></span></h2>
+  <div class="badlist" id="badlist"><span class="empty">none yet</span></div>
+
+  <div class="row" style="margin-top: 12px;">
+    <button id="save" class="primary">Save list</button>
+    <button id="export">Copy as JSON</button>
+    <button id="clear" class="danger">Clear list</button>
+  </div>
+
+  <p class="muted" style="margin-top: 24px;">Manual entry — comma-separated indices (0–179):
+    <input type="text" id="manual" placeholder="e.g. 47, 92, 113" style="background: #1a1a1a; border: 1px solid #333; color: #ddd; padding: 6px 10px; font: inherit; font-size: 13px; border-radius: 3px; width: 220px;">
+    <button id="manualadd">Add</button>
+  </p>
+</div>
+
+<script>
+const NUM_LEDS = 60;
+const STORAGE_KEY = 'lantern.deadLeds';
+const encoder = new TextEncoder();
+
+let port = null;
+let writer = null;
+const badSet = new Set(loadBadList());
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
+const phaseEl = $('phase');
+const indexEl = $('indexLabel');
+const ofEl = $('ofLabel');
+const hintEl = $('hint');
+const progressEl = $('progressBar');
+const badlistEl = $('badlist');
+const badcountEl = $('badcount');
+
+function loadBadList() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter(n => Number.isInteger(n) && n >= 0 && n < NUM_LEDS) : [];
+  } catch { return []; }
+}
+
+function persistBadList() {
+  const sorted = [...badSet].sort((a, b) => a - b);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
+}
+
+function renderBadList() {
+  badcountEl.textContent = badSet.size ? `(${badSet.size})` : '';
+  if (badSet.size === 0) {
+    badlistEl.innerHTML = '<span class="empty">none yet</span>';
+    return;
+  }
+  const sorted = [...badSet].sort((a, b) => a - b);
+  badlistEl.innerHTML = '';
+  sorted.forEach(idx => {
+    const chip = document.createElement('span');
+    chip.className = 'badchip';
+    chip.innerHTML = `${idx} <button data-idx="${idx}" title="Remove">×</button>`;
+    badlistEl.appendChild(chip);
+  });
+  badlistEl.querySelectorAll('button[data-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      badSet.delete(Number(btn.dataset.idx));
+      renderBadList();
+    });
+  });
+}
+
+async function send(line) {
+  if (!writer) return;
+  await writer.write(encoder.encode(line + '\n'));
+}
+
+async function clearStrip() {
+  await send('CLEAR');
+  await send('SHOW');
+}
+
+async function fillSolid(r, g, b) {
+  for (let i = 0; i < NUM_LEDS; i++) {
+    await send(`L${i},${r},${g},${b}`);
+  }
+  await send('SHOW');
+}
+
+async function setPixel(i, r, g, b) {
+  await send('CLEAR');
+  if (i >= 0 && i < NUM_LEDS) await send(`L${i},${r},${g},${b}`);
+  await send('SHOW');
+}
+
+$('connect').addEventListener('click', async () => {
+  if (port) {
+    try {
+      if (writer) { writer.releaseLock(); writer = null; }
+      await port.close();
+    } catch {}
+    port = null;
+    statusEl.textContent = 'Not connected';
+    statusEl.className = 'status bad';
+    $('connect').textContent = 'Connect lantern';
+    setEnabled(false);
+    return;
+  }
+  if (!('serial' in navigator)) {
+    alert('Web Serial not supported. Use Chrome or Edge.');
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 500000 });
+    writer = port.writable.getWriter();
+    statusEl.textContent = 'Connected';
+    statusEl.className = 'status ok';
+    $('connect').textContent = 'Disconnect';
+    setEnabled(true);
+    await clearStrip();
+  } catch (err) {
+    alert('Connect failed: ' + err.message);
+    port = null;
+  }
+});
+
+function setEnabled(on) {
+  ['eyeball', 'lightsout', 'chase'].forEach(id => $(id).disabled = !on);
+}
+
+$('eyeball').addEventListener('click', async () => {
+  phaseEl.textContent = 'Eyeball test';
+  hintEl.textContent = 'Watch for any pixel that disagrees with the others.';
+  const phases = [
+    { label: 'RED',   r: 64, g: 0,  b: 0  },
+    { label: 'GREEN', r: 0,  g: 64, b: 0  },
+    { label: 'BLUE',  r: 0,  g: 0,  b: 64 },
+    { label: 'WHITE', r: 64, g: 64, b: 64 },
+  ];
+  for (const p of phases) {
+    indexEl.textContent = p.label;
+    ofEl.textContent = '';
+    await fillSolid(p.r, p.g, p.b);
+    await sleep(1500);
+  }
+  await clearStrip();
+  phaseEl.textContent = 'Idle';
+  indexEl.textContent = '—';
+  ofEl.textContent = `of ${NUM_LEDS}`;
+  hintEl.textContent = 'Now run the chase to mark specific bad indices.';
+});
+
+$('lightsout').addEventListener('click', async () => {
+  phaseEl.textContent = 'Lights-out';
+  hintEl.textContent = 'Strip is being told to be fully off. Anything still glowing is hardware-broken.';
+  indexEl.textContent = 'OFF';
+  ofEl.textContent = '';
+  await clearStrip();
+});
+
+let chaseRunning = false;
+let chasePaused = false;
+let chaseIndex = 0;
+
+async function chaseLoop() {
+  while (chaseRunning && chaseIndex < NUM_LEDS) {
+    if (chasePaused) { await sleep(50); continue; }
+    indexEl.textContent = String(chaseIndex);
+    ofEl.textContent = `of ${NUM_LEDS}`;
+    progressEl.style.width = (100 * chaseIndex / NUM_LEDS) + '%';
+    await setPixel(chaseIndex, 40, 40, 40);
+    const speed = clamp(parseInt($('speed').value, 10) || 500, 100, 2000);
+    await sleep(speed);
+    if (!chaseRunning) return;
+    if (!chasePaused) chaseIndex++;
+  }
+  if (chaseRunning) {
+    chaseRunning = false;
+    phaseEl.textContent = 'Done';
+    hintEl.textContent = `Chase complete. ${badSet.size} bad indices recorded — click Save list.`;
+    $('chase').disabled = false;
+    $('stopchase').disabled = true;
+    await clearStrip();
+  }
+}
+
+$('chase').addEventListener('click', async () => {
+  chaseIndex = 0;
+  chaseRunning = true;
+  chasePaused = false;
+  phaseEl.textContent = 'Chase';
+  hintEl.textContent = 'Hit B for bad, G to undo, Space to pause, ← to back up.';
+  $('chase').disabled = true;
+  $('stopchase').disabled = false;
+  chaseLoop();
+});
+
+$('stopchase').addEventListener('click', async () => {
+  chaseRunning = false;
+  chasePaused = false;
+  phaseEl.textContent = 'Stopped';
+  hintEl.textContent = `Stopped at index ${chaseIndex}.`;
+  $('chase').disabled = false;
+  $('stopchase').disabled = true;
+  await clearStrip();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (!chaseRunning && e.key.toLowerCase() !== 'b' && e.key.toLowerCase() !== 'g') return;
+
+  if (e.code === 'Space') {
+    chasePaused = !chasePaused;
+    phaseEl.textContent = chasePaused ? 'Paused' : 'Chase';
+    e.preventDefault();
+  } else if (e.key.toLowerCase() === 'b') {
+    const i = chaseRunning ? chaseIndex : -1;
+    if (i >= 0 && i < NUM_LEDS) {
+      badSet.add(i);
+      renderBadList();
+      hintEl.textContent = `Marked ${i} as bad.`;
+    }
+    e.preventDefault();
+  } else if (e.key.toLowerCase() === 'g') {
+    const i = chaseRunning ? chaseIndex : -1;
+    if (i >= 0 && badSet.has(i)) {
+      badSet.delete(i);
+      renderBadList();
+      hintEl.textContent = `Unmarked ${i}.`;
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowLeft') {
+    chaseIndex = Math.max(0, chaseIndex - 5);
+    e.preventDefault();
+  } else if (e.key === 'ArrowRight') {
+    chaseIndex = Math.min(NUM_LEDS - 1, chaseIndex + 1);
+    e.preventDefault();
+  }
+});
+
+$('save').addEventListener('click', () => {
+  persistBadList();
+  hintEl.textContent = `Saved ${badSet.size} indices. The main app will now skip them.`;
+});
+
+$('export').addEventListener('click', async () => {
+  const json = JSON.stringify([...badSet].sort((a, b) => a - b));
+  try {
+    await navigator.clipboard.writeText(json);
+    hintEl.textContent = 'Copied to clipboard: ' + json;
+  } catch {
+    prompt('Copy this:', json);
+  }
+});
+
+$('clear').addEventListener('click', () => {
+  if (!confirm('Clear all marked bad LEDs?')) return;
+  badSet.clear();
+  persistBadList();
+  renderBadList();
+  hintEl.textContent = 'Bad list cleared.';
+});
+
+$('manualadd').addEventListener('click', () => {
+  const raw = $('manual').value;
+  raw.split(/[,\s]+/).forEach(tok => {
+    const n = parseInt(tok, 10);
+    if (Number.isInteger(n) && n >= 0 && n < NUM_LEDS) badSet.add(n);
+  });
+  $('manual').value = '';
+  renderBadList();
+});
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+renderBadList();
+ofEl.textContent = `of ${NUM_LEDS}`;
+</script>
+</body>
+</html>

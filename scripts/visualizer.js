@@ -253,9 +253,36 @@ const Visualizer = (() => {
       </div>
       ${lp.transition ? `<div class="panel-notes">Transition: ${lp.transition}</div>` : ''}
       ${examplesHtml}
+      <button class="panel-delete-btn" id="panel-delete-btn">Delete this vocabulary</button>
     `;
 
+    const deleteBtn = document.getElementById('panel-delete-btn');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', () => deleteEntry(assoc));
+    }
+
     panel.classList.remove('hidden');
+  }
+
+  async function deleteEntry(assoc) {
+    const name = assoc.label || assoc.id || 'this entry';
+    if (!confirm(`Delete "${name}" from the vocabulary? This cannot be undone.`)) return;
+    try {
+      const res = await fetch('/data/vocabulary.json/entry', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: assoc.id, label: assoc.label })
+      });
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} — ${text || res.statusText}`);
+      }
+      document.getElementById('node-panel').classList.add('hidden');
+      await render();
+    } catch (err) {
+      console.error('Delete failed:', err);
+      alert(`Could not delete this entry: ${err.message}\n(If the server was already running, restart it so the new DELETE route is registered.)`);
+    }
   }
 
   function escapeHtml(str) {

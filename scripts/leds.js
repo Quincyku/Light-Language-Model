@@ -1,8 +1,8 @@
-// LED strip simulation — 15-pixel animation engine
+// LED strip simulation — 60-pixel animation engine
 const Leds = (() => {
-  const LED_COUNT = 15;
+  const LED_COUNT = 60;
 
-  // Build 15 LED div elements inside a container
+  // Build LED div elements inside a container
   function buildStrip(container) {
     container.innerHTML = '';
     for (let i = 0; i < LED_COUNT; i++) {

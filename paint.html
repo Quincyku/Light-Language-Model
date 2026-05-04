@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lantern — LED Paint</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #0a0a0a; color: #ddd;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 18px; font-weight: 500; letter-spacing: 0.04em; margin: 0 0 24px; }
+  h2 { font-size: 13px; font-weight: 500; opacity: 0.6; margin: 24px 0 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+  p { font-size: 14px; line-height: 1.6; }
+  .muted { opacity: 0.5; font-size: 12px; }
+
+  button {
+    background: #1c1c1c; color: #ddd; border: 1px solid #333;
+    padding: 8px 14px; font: inherit; font-size: 13px;
+    cursor: pointer; border-radius: 4px;
+  }
+  button:hover:not(:disabled) { background: #2a2a2a; border-color: #555; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #2c4a7a; border-color: #3a5a8c; }
+  button.primary:hover:not(:disabled) { background: #355a90; }
+  button.danger { background: #4a2c2c; border-color: #6a3a3a; }
+  button.toggle.active { background: #4a2c2c; border-color: #c88f8f; color: #f4b4b4; }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .status { display: inline-block; padding: 4px 10px; border-radius: 3px; font-size: 12px; }
+  .status.ok { background: #1a3a1a; color: #8fc88f; }
+  .status.bad { background: #3a1a1a; color: #c88f8f; }
+
+  .controls {
+    background: #111; border: 1px solid #222; border-radius: 6px;
+    padding: 16px; margin: 12px 0 20px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 16px 20px; align-items: center;
+  }
+  .controls label { font-size: 12px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; }
+  .controls input[type="color"] {
+    width: 56px; height: 40px; border: 1px solid #333; background: transparent;
+    border-radius: 4px; padding: 2px; cursor: pointer;
+  }
+  .controls input[type="range"] { width: 100%; accent-color: #4a8aff; }
+  .controls input[type="number"] {
+    background: #1a1a1a; border: 1px solid #333; color: #ddd;
+    padding: 6px 10px; font: inherit; font-size: 13px;
+    border-radius: 3px; width: 70px;
+  }
+  .controls .swatch-preview {
+    width: 40px; height: 40px; border-radius: 4px; border: 1px solid #333;
+    background: #fff;
+  }
+
+  .grid {
+    display: grid;
+    gap: 4px;
+    background: #0d0d0d;
+    border: 1px solid #1c1c1c;
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    background: #181818;
+    border: 1px solid #222;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: rgba(255,255,255,0.45);
+    cursor: pointer;
+    transition: transform 0.05s ease, box-shadow 0.15s ease;
+    user-select: none;
+    position: relative;
+  }
+  .cell:hover { border-color: #555; }
+  .cell.selected { outline: 2px solid #4a8aff; outline-offset: 1px; }
+  .cell.lit { color: rgba(0,0,0,0.7); font-weight: 500; }
+  .cell:active { transform: scale(0.95); }
+
+  .summary { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .summary span { font-size: 12px; opacity: 0.7; }
+
+  input[type="text"] {
+    background: #1a1a1a; border: 1px solid #333; color: #ddd;
+    padding: 6px 10px; font: inherit; font-size: 13px;
+    border-radius: 3px;
+  }
+  input[type="text"]:focus { outline: none; border-color: #4a8aff; }
+
+  .saved-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .saved-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 12px; background: #111; border: 1px solid #222; border-radius: 4px;
+    font-size: 13px;
+  }
+  .saved-item .name { font-weight: 500; }
+  .saved-item .meta { opacity: 0.5; font-size: 11px; }
+  .saved-item .spacer { flex: 1; }
+  .saved-item button { padding: 4px 10px; font-size: 12px; }
+  .saved-empty {
+    color: rgba(255,255,255,0.35); font-size: 12px; padding: 12px 0; font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lantern · LED Paint</h1>
+
+  <p>Click an LED to <em>select</em> it — its current color loads into the picker. Change the color or brightness to update the selected LED live (the original is preserved until you actually edit). Shift-click to select a range; click empty space to deselect. Use the action buttons to light/turn off the selection.</p>
+
+  <h2>Connection</h2>
+  <div class="row">
+    <button id="connect" class="primary">Connect lantern</button>
+    <span id="status" class="status bad">Not connected</span>
+    <span class="muted">Close any other tab using the lantern first.</span>
+  </div>
+
+  <h2>Editor</h2>
+  <div class="controls">
+    <label for="color">Color</label>
+    <div class="row" style="gap:12px;">
+      <input type="color" id="color" value="#ffaa55">
+      <div class="swatch-preview" id="swatchPreview"></div>
+      <span class="muted" id="rgbLabel">rgb(255, 170, 85)</span>
+    </div>
+    <span></span>
+
+    <label for="brightness">Brightness</label>
+    <input type="range" id="brightness" min="0" max="100" value="100">
+    <span id="brightnessLabel" class="muted">100%</span>
+
+    <label for="ledCount">LEDs</label>
+    <div class="row" style="gap:12px;">
+      <input type="number" id="ledCount" min="1" max="300" value="60">
+      <button id="rebuild">Rebuild grid</button>
+      <span class="muted">(strip default: 60)</span>
+    </div>
+    <span></span>
+  </div>
+
+  <h2>Actions</h2>
+  <div class="row">
+    <button id="lightSelected" class="primary">Light selected with current color</button>
+    <button id="turnOffSelected">Turn off selected</button>
+    <button id="deselectAll">Deselect</button>
+    <span style="flex:1"></span>
+    <button id="fillAll">Fill all</button>
+    <button id="clearAll" class="danger">All off</button>
+  </div>
+  <p class="muted" style="margin-top: 8px;">Tip — <kbd style="padding: 2px 6px; background: #1a1a1a; border: 1px solid #333; border-radius: 3px;">Shift</kbd>+click to extend the selection to a range. Click+drag to select multiple. Once selected, just twist the color picker / brightness — the change is applied live to every selected LED, and the picker remembers the last untouched original.</p>
+
+  <h2>Strip</h2>
+  <div class="grid" id="grid"></div>
+
+  <div class="summary">
+    <span id="litCount">0 lit</span>
+    <span id="selCount">0 selected</span>
+    <span id="lastClick">—</span>
+    <button id="exportState" style="margin-left:auto">Copy state as JSON</button>
+  </div>
+
+  <h2>Calibration</h2>
+  <p class="muted" style="margin: 0 0 8px;">Adjust if the LEDs render the wrong color (e.g. green showing as cyan-blue, or whites tinted). Settings are pushed to the firmware live and remembered locally.</p>
+  <div class="controls" style="grid-template-columns: auto 1fr auto;">
+    <label for="channelOrder">Channel order</label>
+    <select id="channelOrder" style="background:#1a1a1a;border:1px solid #333;color:#ddd;padding:6px 10px;border-radius:3px;font:inherit;font-size:13px;">
+      <option value="0">RGB</option>
+      <option value="1">RBG</option>
+      <option value="2">GRB</option>
+      <option value="3" selected>GBR</option>
+      <option value="4">BRG</option>
+      <option value="5">BGR</option>
+    </select>
+    <span class="muted">Pick the order where the test swatches below match.</span>
+
+    <label for="gainR">Red gain</label>
+    <input type="range" id="gainR" min="0" max="200" value="100">
+    <span id="gainRLabel" class="muted">100%</span>
+
+    <label for="gainG">Green gain</label>
+    <input type="range" id="gainG" min="0" max="200" value="100">
+    <span id="gainGLabel" class="muted">100%</span>
+
+    <label for="gainB">Blue gain</label>
+    <input type="range" id="gainB" min="0" max="200" value="80">
+    <span id="gainBLabel" class="muted">80%</span>
+  </div>
+  <div class="row" style="margin-top:8px;">
+    <button id="testRed" style="background:#3a1818;border-color:#5a2828;color:#ffb0b0;">Test pure red</button>
+    <button id="testGreen" style="background:#183a18;border-color:#285a28;color:#b0ffb0;">Test pure green</button>
+    <button id="testBlue" style="background:#18183a;border-color:#28285a;color:#b0b0ff;">Test pure blue</button>
+    <button id="testWhite">Test white</button>
+    <button id="resetCal">Reset to defaults</button>
+  </div>
+
+  <h2>Saved arrangements</h2>
+  <div class="row">
+    <input type="text" id="saveName" placeholder="Name (e.g. sunrise)" style="flex:1; min-width:180px;">
+    <button id="saveArrangement" class="primary">Save current</button>
+    <button id="downloadJson">Download .json</button>
+    <button id="loadFile">Load file…</button>
+    <input type="file" id="fileInput" accept="application/json,.json" style="display:none">
+  </div>
+  <div id="savedList" class="saved-list"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'lantern.deadLeds';
+const ARRANGEMENTS_KEY = 'lantern.arrangements';
+const CALIBRATION_KEY = 'lantern.calibration';
+// Default matches firmware boot defaults — kept in sync so the UI shows the
+// same numbers the strip is actually using before the first push.
+const DEFAULT_CALIBRATION = { order: 3, gainR: 100, gainG: 100, gainB: 80 };
+const encoder = new TextEncoder();
+const HEARTBEAT_MS = 4000;
+
+let port = null;
+let writer = null;
+let writeQueue = Promise.resolve();
+let heartbeatTimer = null;
+
+let numLeds = 60;
+let isMouseDown = false;
+let dragAdditive = true; // drag adds to selection if started on an unselected cell, else removes
+let lastClickedIndex = -1;
+let selected = new Set();
+// Suppress live-edits during programmatic picker updates (when selection
+// loads a color into the picker, we don't want that to count as the user
+// editing and overwrite the LED).
+let suppressLiveEdit = false;
+
+// strip state — current color of each LED on the physical strip
+let stripState = new Array(numLeds).fill(null).map(() => ({ r: 0, g: 0, b: 0, lit: false }));
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
+const gridEl = $('grid');
+const swatchEl = $('swatchPreview');
+const rgbLabelEl = $('rgbLabel');
+const brightLabelEl = $('brightnessLabel');
+const litCountEl = $('litCount');
+const selCountEl = $('selCount');
+const lastClickEl = $('lastClick');
+
+function loadDeadLeds() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr.filter(Number.isInteger) : []);
+  } catch { return new Set(); }
+}
+let deadLeds = loadDeadLeds();
+
+function hexToRgb(hex) {
+  const m = hex.replace('#', '');
+  return {
+    r: parseInt(m.slice(0, 2), 16),
+    g: parseInt(m.slice(2, 4), 16),
+    b: parseInt(m.slice(4, 6), 16),
+  };
+}
+
+function rgbToHex(r, g, b) {
+  const h = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+function brushRgb() {
+  const { r, g, b } = hexToRgb($('color').value);
+  const a = parseInt($('brightness').value, 10) / 100;
+  return {
+    r: Math.round(r * a),
+    g: Math.round(g * a),
+    b: Math.round(b * a),
+  };
+}
+
+// Brightness of an RGB triplet (0–1). Used to pull "brightness" out of an
+// already-darkened LED color so the slider matches what the user sees.
+function inferBrightness(r, g, b) {
+  return Math.max(r, g, b) / 255;
+}
+
+function updateBrushUI() {
+  const hex = $('color').value;
+  const a = parseInt($('brightness').value, 10) / 100;
+  const { r, g, b } = hexToRgb(hex);
+  swatchEl.style.background = `rgba(${r}, ${g}, ${b}, ${a})`;
+  rgbLabelEl.textContent = `rgb(${Math.round(r*a)}, ${Math.round(g*a)}, ${Math.round(b*a)})`;
+  brightLabelEl.textContent = `${Math.round(a * 100)}%`;
+}
+
+function updateLitCount() {
+  const n = stripState.filter(s => s.lit).length;
+  litCountEl.textContent = `${n} lit / ${numLeds}`;
+  selCountEl.textContent = `${selected.size} selected`;
+}
+
+// Load the (first) selected LED's color/brightness into the picker. Marked
+// as a programmatic update so the input handler doesn't echo the value back
+// onto the LED and lose its precision.
+function syncPickerToSelection() {
+  if (selected.size === 0) return;
+  const i = selected.values().next().value;
+  const s = stripState[i];
+  if (!s.lit) return; // leave picker as-is for off LEDs
+  const a = inferBrightness(s.r, s.g, s.b);
+  // Recover the un-darkened color so the picker shows the "true" hue.
+  const r = a > 0 ? Math.round(s.r / a) : 0;
+  const g = a > 0 ? Math.round(s.g / a) : 0;
+  const b = a > 0 ? Math.round(s.b / a) : 0;
+  suppressLiveEdit = true;
+  $('color').value = rgbToHex(r, g, b);
+  $('brightness').value = String(Math.round(a * 100));
+  updateBrushUI();
+  suppressLiveEdit = false;
+}
+
+function refreshSelectionOutline() {
+  for (let i = 0; i < numLeds; i++) {
+    const cell = gridEl.children[i];
+    if (!cell) continue;
+    cell.classList.toggle('selected', selected.has(i));
+  }
+  updateLitCount();
+}
+
+function buildGrid() {
+  gridEl.innerHTML = '';
+  // Choose a column count that gives readable cells across the page width
+  const cols = numLeds <= 30 ? Math.min(numLeds, 10) : numLeds <= 60 ? 12 : 15;
+  gridEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  for (let i = 0; i < numLeds; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.index = i;
+    cell.textContent = i;
+    if (deadLeds.has(i)) {
+      cell.title = `LED ${i} — flagged dead in diagnostic; firmware forces it to (0,0,0)`;
+      cell.style.opacity = '0.3';
+    }
+    gridEl.appendChild(cell);
+  }
+  refreshAllCells();
+}
+
+function refreshCell(i) {
+  const cell = gridEl.children[i];
+  if (!cell) return;
+  const s = stripState[i];
+  if (s.lit) {
+    cell.classList.add('lit');
+    cell.style.background = `rgb(${s.r}, ${s.g}, ${s.b})`;
+    cell.style.boxShadow = `0 0 12px 2px rgba(${s.r}, ${s.g}, ${s.b}, 0.55)`;
+  } else {
+    cell.classList.remove('lit');
+    cell.style.background = '#181818';
+    cell.style.boxShadow = 'none';
+  }
+}
+
+function refreshAllCells() {
+  for (let i = 0; i < numLeds; i++) refreshCell(i);
+  updateLitCount();
+}
+
+// Serialize all writes so the heartbeat can't interleave with a paint burst
+function send(line) {
+  writeQueue = writeQueue.then(async () => {
+    if (!writer) return;
+    try { await writer.write(encoder.encode(line + '\n')); } catch {}
+  });
+  return writeQueue;
+}
+
+function applyPixel(i, r, g, b, lit) {
+  if (i < 0 || i >= numLeds) return;
+  stripState[i] = { r, g, b, lit };
+  refreshCell(i);
+  send(`L${i},${r},${g},${b}`);
+  send('SHOW');
+}
+
+// Apply current brush to all selected LEDs. Sends one CLEAR-free batch then
+// a single SHOW so the strip updates atomically.
+function applyBrushToSelection() {
+  if (selected.size === 0) return;
+  const { r, g, b } = brushRgb();
+  const lit = !(r === 0 && g === 0 && b === 0);
+  for (const i of selected) {
+    stripState[i] = { r, g, b, lit };
+    refreshCell(i);
+    send(`L${i},${r},${g},${b}`);
+  }
+  send('SHOW');
+  updateLitCount();
+}
+
+function turnOffSelection() {
+  if (selected.size === 0) return;
+  for (const i of selected) {
+    stripState[i] = { r: 0, g: 0, b: 0, lit: false };
+    refreshCell(i);
+    send(`L${i},0,0,0`);
+  }
+  send('SHOW');
+  // Re-send to overwrite any frame that got corrupted on the data line —
+  // see the comment in clearAll() for the why.
+  for (const i of selected) send(`L${i},0,0,0`);
+  send('SHOW');
+  updateLitCount();
+}
+
+async function fillAll() {
+  const { r, g, b } = brushRgb();
+  const lit = !(r === 0 && g === 0 && b === 0);
+  await send('CLEAR');
+  for (let i = 0; i < numLeds; i++) {
+    stripState[i] = { r, g, b, lit };
+    await send(`L${i},${r},${g},${b}`);
+  }
+  await send('SHOW');
+  refreshAllCells();
+}
+
+async function clearAll() {
+  // Belt-and-suspenders shutoff. CLEAR alone occasionally leaves stragglers
+  // when a data-line glitch corrupts a single LED's frame mid-stream, so we
+  // also explicitly write 0,0,0 to every index — each L command is a fresh
+  // chance for that pixel to receive the zero state — and double-SHOW so a
+  // misread first frame gets overwritten by the second.
+  await send('CLEAR');
+  for (let i = 0; i < numLeds; i++) await send(`L${i},0,0,0`);
+  await send('SHOW');
+  await send('CLEAR');
+  await send('SHOW');
+  for (let i = 0; i < numLeds; i++) stripState[i] = { r: 0, g: 0, b: 0, lit: false };
+  refreshAllCells();
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  heartbeatTimer = setInterval(() => { if (writer) send('SHOW'); }, HEARTBEAT_MS);
+}
+function stopHeartbeat() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+}
+
+// --- event wiring ---
+
+// Live edits: when picker/slider change, push the new color to every
+// selected LED. Skip if the change came from selection-load.
+function onBrushEdited() {
+  updateBrushUI();
+  if (suppressLiveEdit) return;
+  applyBrushToSelection();
+}
+$('color').addEventListener('input', onBrushEdited);
+$('brightness').addEventListener('input', onBrushEdited);
+
+$('rebuild').addEventListener('click', () => {
+  const n = parseInt($('ledCount').value, 10);
+  if (!Number.isInteger(n) || n < 1 || n > 300) return;
+  numLeds = n;
+  stripState = new Array(numLeds).fill(null).map(() => ({ r: 0, g: 0, b: 0, lit: false }));
+  selected.clear();
+  buildGrid();
+});
+
+$('lightSelected').addEventListener('click', applyBrushToSelection);
+$('turnOffSelected').addEventListener('click', turnOffSelection);
+$('deselectAll').addEventListener('click', () => {
+  selected.clear();
+  refreshSelectionOutline();
+});
+$('fillAll').addEventListener('click', fillAll);
+$('clearAll').addEventListener('click', clearAll);
+
+// --- calibration ---
+
+function loadCalibration() {
+  try {
+    const raw = localStorage.getItem(CALIBRATION_KEY);
+    if (!raw) return { ...DEFAULT_CALIBRATION };
+    return { ...DEFAULT_CALIBRATION, ...JSON.parse(raw) };
+  } catch { return { ...DEFAULT_CALIBRATION }; }
+}
+
+function saveCalibration(cal) {
+  localStorage.setItem(CALIBRATION_KEY, JSON.stringify(cal));
+}
+
+let calibration = loadCalibration();
+
+function pushCalibrationToStrip() {
+  if (!writer) return;
+  send(`ORDER${calibration.order}`);
+  send(`CAL${calibration.gainR},${calibration.gainG},${calibration.gainB}`);
+}
+
+function applyCalibrationUI() {
+  $('channelOrder').value = String(calibration.order);
+  $('gainR').value = String(calibration.gainR);
+  $('gainG').value = String(calibration.gainG);
+  $('gainB').value = String(calibration.gainB);
+  $('gainRLabel').textContent = `${calibration.gainR}%`;
+  $('gainGLabel').textContent = `${calibration.gainG}%`;
+  $('gainBLabel').textContent = `${calibration.gainB}%`;
+}
+
+function onCalibrationChanged({ push = true } = {}) {
+  calibration.order = parseInt($('channelOrder').value, 10) || 0;
+  calibration.gainR = parseInt($('gainR').value, 10);
+  calibration.gainG = parseInt($('gainG').value, 10);
+  calibration.gainB = parseInt($('gainB').value, 10);
+  $('gainRLabel').textContent = `${calibration.gainR}%`;
+  $('gainGLabel').textContent = `${calibration.gainG}%`;
+  $('gainBLabel').textContent = `${calibration.gainB}%`;
+  saveCalibration(calibration);
+  if (push) pushCalibrationToStrip();
+}
+
+$('channelOrder').addEventListener('change', () => onCalibrationChanged());
+$('gainR').addEventListener('input', () => onCalibrationChanged());
+$('gainG').addEventListener('input', () => onCalibrationChanged());
+$('gainB').addEventListener('input', () => onCalibrationChanged());
+
+async function fillTest(r, g, b) {
+  await send('CLEAR');
+  for (let i = 0; i < numLeds; i++) {
+    stripState[i] = { r, g, b, lit: !(r === 0 && g === 0 && b === 0) };
+    await send(`L${i},${r},${g},${b}`);
+  }
+  await send('SHOW');
+  refreshAllCells();
+}
+
+$('testRed').addEventListener('click', () => fillTest(120, 0, 0));
+$('testGreen').addEventListener('click', () => fillTest(0, 120, 0));
+$('testBlue').addEventListener('click', () => fillTest(0, 0, 120));
+$('testWhite').addEventListener('click', () => fillTest(120, 120, 120));
+$('resetCal').addEventListener('click', () => {
+  calibration = { ...DEFAULT_CALIBRATION };
+  applyCalibrationUI();
+  saveCalibration(calibration);
+  pushCalibrationToStrip();
+});
+
+// --- save / load arrangements ---
+
+function loadArrangements() {
+  try {
+    const raw = localStorage.getItem(ARRANGEMENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+function saveArrangements(arr) {
+  localStorage.setItem(ARRANGEMENTS_KEY, JSON.stringify(arr));
+}
+
+function snapshotState() {
+  return {
+    numLeds,
+    pixels: stripState
+      .map((s, i) => s.lit ? { i, r: s.r, g: s.g, b: s.b } : null)
+      .filter(Boolean),
+  };
+}
+
+async function applyArrangement(arr) {
+  // Resize the grid if the saved arrangement was a different length.
+  if (Number.isInteger(arr.numLeds) && arr.numLeds !== numLeds) {
+    numLeds = arr.numLeds;
+    $('ledCount').value = String(numLeds);
+    stripState = new Array(numLeds).fill(null).map(() => ({ r: 0, g: 0, b: 0, lit: false }));
+    selected.clear();
+    buildGrid();
+  } else {
+    for (let i = 0; i < numLeds; i++) stripState[i] = { r: 0, g: 0, b: 0, lit: false };
+  }
+  for (const p of arr.pixels || []) {
+    if (!Number.isInteger(p.i) || p.i < 0 || p.i >= numLeds) continue;
+    stripState[p.i] = { r: p.r|0, g: p.g|0, b: p.b|0, lit: true };
+  }
+  refreshAllCells();
+  if (writer) {
+    await send('CLEAR');
+    for (const p of arr.pixels || []) {
+      if (!Number.isInteger(p.i) || p.i < 0 || p.i >= numLeds) continue;
+      await send(`L${p.i},${p.r|0},${p.g|0},${p.b|0}`);
+    }
+    await send('SHOW');
+  }
+}
+
+function fmtDate(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch { return iso; }
+}
+
+function renderSavedList() {
+  const list = $('savedList');
+  const arrangements = loadArrangements();
+  list.innerHTML = '';
+  if (arrangements.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'saved-empty';
+    empty.textContent = 'No saved arrangements yet. Paint something, name it, then click Save current.';
+    list.appendChild(empty);
+    return;
+  }
+  arrangements.forEach((a, idx) => {
+    const row = document.createElement('div');
+    row.className = 'saved-item';
+    const litCount = (a.pixels || []).length;
+    row.innerHTML = `
+      <span class="name"></span>
+      <span class="meta"></span>
+      <span class="spacer"></span>
+      <button data-act="load">Load</button>
+      <button data-act="delete" class="danger">Delete</button>
+    `;
+    row.querySelector('.name').textContent = a.name || '(unnamed)';
+    row.querySelector('.meta').textContent = `${litCount} lit · ${a.numLeds} LEDs · ${fmtDate(a.savedAt)}`;
+    row.querySelector('[data-act="load"]').addEventListener('click', async () => {
+      await applyArrangement(a);
+      lastClickEl.textContent = `Loaded "${a.name}".`;
+    });
+    row.querySelector('[data-act="delete"]').addEventListener('click', () => {
+      if (!confirm(`Delete "${a.name}"?`)) return;
+      const next = loadArrangements();
+      next.splice(idx, 1);
+      saveArrangements(next);
+      renderSavedList();
+    });
+    list.appendChild(row);
+  });
+}
+
+$('saveArrangement').addEventListener('click', () => {
+  const nameInput = $('saveName');
+  const name = (nameInput.value || '').trim() || `arrangement ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+  const snap = snapshotState();
+  if (snap.pixels.length === 0 && !confirm('No LEDs are lit. Save an empty arrangement anyway?')) return;
+  const arrangements = loadArrangements();
+  // Overwrite any existing entry with the same name so re-saving feels natural.
+  const existingIdx = arrangements.findIndex(a => a.name === name);
+  const entry = { name, savedAt: new Date().toISOString(), ...snap };
+  if (existingIdx >= 0) arrangements[existingIdx] = entry;
+  else arrangements.unshift(entry);
+  saveArrangements(arrangements);
+  nameInput.value = '';
+  renderSavedList();
+  lastClickEl.textContent = `Saved "${name}" (${snap.pixels.length} lit).`;
+});
+
+$('downloadJson').addEventListener('click', () => {
+  const name = ($('saveName').value || '').trim() || 'arrangement';
+  const snap = snapshotState();
+  const payload = { name, savedAt: new Date().toISOString(), ...snap };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name.replace(/[^a-z0-9_-]+/gi, '_')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+$('loadFile').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    await applyArrangement(data);
+    lastClickEl.textContent = `Loaded ${file.name}.`;
+  } catch (err) {
+    alert('Could not load file: ' + err.message);
+  }
+  e.target.value = '';
+});
+
+$('exportState').addEventListener('click', async () => {
+  const json = JSON.stringify(stripState.map((s, i) => s.lit ? { index: i, r: s.r, g: s.g, b: s.b } : null).filter(Boolean));
+  try {
+    await navigator.clipboard.writeText(json);
+    lastClickEl.textContent = `Copied ${stripState.filter(s => s.lit).length} pixels.`;
+  } catch { prompt('Copy this:', json); }
+});
+
+gridEl.addEventListener('mousedown', (e) => {
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  isMouseDown = true;
+  const i = Number(cell.dataset.index);
+
+  if (e.shiftKey && lastClickedIndex >= 0) {
+    // Shift-click: extend selection across a range
+    const lo = Math.min(lastClickedIndex, i);
+    const hi = Math.max(lastClickedIndex, i);
+    for (let k = lo; k <= hi; k++) selected.add(k);
+    lastClickEl.textContent = `Selected ${lo}–${hi}.`;
+    dragAdditive = true;
+  } else if (e.metaKey || e.ctrlKey) {
+    // Cmd/Ctrl-click: toggle this LED in the selection
+    if (selected.has(i)) selected.delete(i); else selected.add(i);
+    dragAdditive = !selected.has(i) ? false : true;
+    lastClickEl.textContent = `LED ${i} ${selected.has(i) ? 'added to' : 'removed from'} selection.`;
+  } else {
+    // Plain click: replace selection with just this LED
+    selected.clear();
+    selected.add(i);
+    dragAdditive = true;
+    lastClickEl.textContent = `Selected LED ${i}.`;
+  }
+  lastClickedIndex = i;
+  refreshSelectionOutline();
+  syncPickerToSelection();
+});
+gridEl.addEventListener('mouseover', (e) => {
+  if (!isMouseDown) return;
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  const i = Number(cell.dataset.index);
+  if (dragAdditive) selected.add(i); else selected.delete(i);
+  refreshSelectionOutline();
+});
+document.addEventListener('mouseup', () => { isMouseDown = false; });
+
+// Click outside the grid to deselect
+document.addEventListener('mousedown', (e) => {
+  if (!gridEl.contains(e.target) && !e.target.closest('button, input, .controls')) {
+    selected.clear();
+    refreshSelectionOutline();
+  }
+});
+
+$('connect').addEventListener('click', async () => {
+  if (port) {
+    stopHeartbeat();
+    try {
+      if (writer) { writer.releaseLock(); writer = null; }
+      await port.close();
+    } catch {}
+    port = null;
+    statusEl.textContent = 'Not connected';
+    statusEl.className = 'status bad';
+    $('connect').textContent = 'Connect lantern';
+    return;
+  }
+  if (!('serial' in navigator)) {
+    alert('Web Serial is not supported. Use Chrome or Edge.');
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 500000 });
+    writer = port.writable.getWriter();
+    statusEl.textContent = 'Connected';
+    statusEl.className = 'status ok';
+    $('connect').textContent = 'Disconnect';
+    deadLeds = loadDeadLeds();
+    pushCalibrationToStrip();
+    await clearAll();
+    startHeartbeat();
+  } catch (err) {
+    alert('Connect failed: ' + err.message);
+    port = null;
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  if (writer) writer.write(encoder.encode('CLEAR\nSHOW\n')).catch(() => {});
+});
+
+buildGrid();
+updateBrushUI();
+updateLitCount();
+applyCalibrationUI();
+renderSavedList();
+</script>
+</body>
+</html>
